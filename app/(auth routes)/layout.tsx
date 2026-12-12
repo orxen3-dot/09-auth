@@ -1,9 +1,21 @@
-import type { ReactNode } from "react";
+
+"use client";
+
+import { useEffect, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 
 interface AuthLayoutProps {
-  children: ReactNode;
+    children: ReactNode;
 }
 
-export default function AuthLayout({ children }: AuthLayoutProps) {
-  return <>{children}</>;
+export default function AuthLayout({
+    children,
+}: AuthLayoutProps) {
+    const router = useRouter();
+
+    useEffect(() => {
+        router.refresh();
+    }, [router]);
+
+    return <>{children}</>;
 }
