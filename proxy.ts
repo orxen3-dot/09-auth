@@ -20,11 +20,10 @@ export async function proxy(request: NextRequest) {
         (route) => pathname === route || pathname.startsWith(`${route}/`),
     );
 
-    const response = NextResponse.next();
+    const refreshedCookies: ReturnType<typeof parseSetCookie>[] = [];
 
     let isAuthenticated = Boolean(accessToken);
 
-    // Если accessToken отсутствует, пробуем обновить сессию
     if (!accessToken && refreshToken) {
         try {
             const sessionResponse = await checkSession(
@@ -33,7 +32,6 @@ export async function proxy(request: NextRequest) {
 
             isAuthenticated = sessionResponse.data.success;
 
-            // Переносим обновлённые cookies в ответ Proxy
             const setCookie = sessionResponse.headers["set-cookie"];
 
             if (setCookie) {
@@ -44,12 +42,8 @@ export async function proxy(request: NextRequest) {
                 for (const cookieString of cookieArray) {
                     const parsed = parseSetCookie(cookieString);
 
-                    if (parsed.value) {
-                        response.cookies.set(
-                            parsed.name,
-                            parsed.value,
-                            parsed as Parameters<typeof response.cookies.set>[2],
-                        );
+                    if (parsed.name) {
+                        refreshedCookies.push(parsed);
                     }
                 }
             }
@@ -58,8 +52,30 @@ export async function proxy(request: NextRequest) {
         }
     }
 
+    const applyRefreshedCookies = (target: NextResponse) => {
+        for (const cookie of refreshedCookies) {
+            const { name, value, ...options } = cookie;
+
+            if (!name || value === undefined) {
+                continue;
+            }
+
+            target.cookies.set(
+                name,
+                value,
+                options as Parameters<typeof target.cookies.set>[2],
+            );
+        }
+    };
+
     if (isPrivateRoute && !isAuthenticated) {
-        return NextResponse.redirect(new URL("/sign-in", request.url));
+        const redirectResponse = NextResponse.redirect(
+            new URL("/sign-in", request.url),
+        );
+
+        applyRefreshedCookies(redirectResponse);
+
+        return redirectResponse;
     }
 
     if (isPublicRoute && isAuthenticated) {
@@ -67,12 +83,14 @@ export async function proxy(request: NextRequest) {
             new URL("/", request.url),
         );
 
-        response.cookies.getAll().forEach((cookie) => {
-            redirectResponse.cookies.set(cookie);
-        });
+        applyRefreshedCookies(redirectResponse);
 
         return redirectResponse;
     }
+
+    const response = NextResponse.next();
+
+    applyRefreshedCookies(response);
 
     return response;
 }
