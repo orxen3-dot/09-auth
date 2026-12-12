@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
-import { fetchNotes } from "@/lib/api/api";
+import { fetchNotes } from "@/lib/api/clientApi";
 import { useState } from "react";
 import { useDebouncedCallback } from "use-debounce";
 import css from "./Notes.module.css";
