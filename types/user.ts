@@ -1,5 +1,5 @@
 export interface User {
-    username: string;
-    email: string;
-    avatar: ImageBitmap;
+  username: string;
+  email: string;
+  avatar: string;
 }
